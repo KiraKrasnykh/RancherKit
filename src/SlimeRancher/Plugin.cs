@@ -12,7 +12,7 @@ using UnityEngine.UI;
 
 namespace RancherKit.SlimeRancher
 {
-    [BepInPlugin(Id, "RancherKit", "0.0.1")]
+    [BepInPlugin(Id, "RancherKit", "0.0.2")]
     [BepInProcess("SlimeRancher.exe")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -36,6 +36,7 @@ namespace RancherKit.SlimeRancher
             harmony.Patch(AccessTools.Method(typeof(MainMenuUI), "Start"),
                 postfix: new HarmonyMethod(typeof(Plugin), nameof(MenuReady)));
             Logger.LogInfo("RancherKit ready / Unity " + Application.unityVersion);
+            BeginSession(harmony);
             BeginTest();
         }
 
@@ -61,6 +62,7 @@ namespace RancherKit.SlimeRancher
             mods = CloneButton(template, "RK.Mods", false);
             campaigns = CloneButton(template, "RK.Campaigns", true);
             DetectLanguage();
+            if (activationFailed) Open(true);
             Logger.LogInfo("Main menu attached");
         }
 
@@ -88,7 +90,13 @@ namespace RancherKit.SlimeRancher
             if (ru == russian && mods.GetComponentInChildren<TMP_Text>(true).text == T("Mods", "Модификации")) return;
             ru = russian;
             mods.GetComponentInChildren<TMP_Text>(true).text = T("Mods", "Модификации");
-            campaigns.GetComponentInChildren<TMP_Text>(true).text = T("Campaigns", "Кампании");
+            var caption = campaigns.GetComponentInChildren<TMP_Text>(true);
+            caption.richText = false;
+            caption.enableAutoSizing = true;
+            caption.fontSizeMax = mods.GetComponentInChildren<TMP_Text>(true).fontSize;
+            caption.fontSizeMin = caption.fontSizeMax * 0.6f;
+            caption.enableWordWrapping = false;
+            caption.text = CampaignCaption();
         }
 
         private void Update()
@@ -104,8 +112,15 @@ namespace RancherKit.SlimeRancher
         {
             showingCampaigns = campaign;
             page = 0;
+            pending = null;
+            choices.Clear();
             rows.Clear();
-            if (!campaign)
+            if (campaign)
+            {
+                if (activationFailed) rows.Add(T("Profile unavailable. Original game active.", "Профиль недоступен. Активна обычная игра."));
+                AddChoice("", Original);
+            }
+            else
             {
                 foreach (var plugin in Chainloader.PluginInfos.Values.OrderBy(x => x.Metadata.Name))
                     rows.Add(plugin.Metadata.Name + "   " + plugin.Metadata.Version + "    /    " +
@@ -114,9 +129,14 @@ namespace RancherKit.SlimeRancher
             }
             try
             {
-                foreach (var p in Catalog.Discover(Path.Combine(Paths.GameRootPath, "RancherKit", "Packages")))
+                foreach (var p in Catalog.Discover(Packages))
                 {
                     if (p.Campaign != campaign) continue;
+                    if (p.Isolated && p.State == Status.Catalogued)
+                    {
+                        AddChoice(p.Id, p.Label(ru));
+                        continue;
+                    }
                     string status = p.State == Status.Invalid ? T("Invalid manifest", "Ошибка описания") :
                         p.State == Status.Duplicate ? T("Duplicate ID", "Повтор ID") :
                         p.State == Status.Disabled ? T("Disabled", "Отключён") :
@@ -151,16 +171,16 @@ namespace RancherKit.SlimeRancher
                 scaler.matchWidthOrHeight = Screen.width * 9 < Screen.height * 16 ? 0f : 1f;
                 Box("Backdrop", 0, 0, 6000, 6000, new Color32(10, 26, 42, 195));
                 Box("Sheet", 0, 0, 840, 566, Ink);
-                Label("RANCHERKIT    /    0.0.1", -204, 229, 330, 21, Mint);
+                Label("RANCHERKIT    /    0.0.2", -204, 229, 330, 21, Mint);
                 Label(showingCampaigns ? T("Campaigns", "Кампании") : T("Mods", "Модификации"),
                     -40, 176, 660, 40, Color.white);
-                if (rows.Count == 0)
-                    Label(T("No campaigns found", "Кампании не найдены"), 0, 20, 740, 26, Color.white, true);
+                if (pending != null) { ConfirmSelection(); panel.SetActive(false); return; }
+                if (showingCampaigns && rows.Count == 1)
+                    Label(T("No campaign packages found", "Пакеты кампаний не найдены"), 0, 20, 740, 26, Color.white, true);
                 for (int i = 0; i < PageSize && i + page * PageSize < rows.Count; i++)
                 {
                     int y = 106 - 59 * i;
-                    Box("Row", 0, y, 748, 52, new Color32(43, 69, 92, 255));
-                    Label(rows[page * PageSize + i], 0, y, 710, 22, Color.white);
+                    DrawChoice(page * PageSize + i, y);
                 }
                 ActionButton(T("Back", "Назад"), -284, Close);
                 if (page > 0) ActionButton(T("Previous", "Ранее"), 0, () => { page--; Render(); });
@@ -206,13 +226,13 @@ namespace RancherKit.SlimeRancher
             text.text = value;
         }
 
-        private void ActionButton(string caption, int x, Action action)
+        private void ActionButton(string caption, int x, Action action, int width = 180)
         {
-            var image = Box(caption, x, -211, 180, 56, Mint);
+            var image = Box(caption, x, -211, width, 56, Mint);
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => action());
-            Label(caption, x, -211, 170, 23, Ink, true);
+            Label(caption, x, -211, width - 10, 23, Ink, true);
         }
     }
 }

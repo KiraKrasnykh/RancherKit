@@ -1,9 +1,9 @@
-# RancherKit 0.0.1
+# RancherKit 0.0.2
 
 An unofficial, experimental modding toolkit for the first Slime Rancher on Windows x64.
 The first prototype adds Mods and Campaigns to the main menu. English and Russian are supported.
 The catalog displays BepInEx plugins, dependency diagnostics and local package metadata.
-It does not run campaigns, load package code, toggle plugins or change save handling.
+Campaign packages can opt into separate local profiles. Custom stories, maps and package code are not loaded.
 
 ## Build with Rider or the .NET CLI
 
@@ -29,18 +29,28 @@ Open the catalog again to refresh. Use lowercase IDs and numeric versions. The o
 
 ```xml
 <package schema="1" id="sample" name="Test campaign" ru="Тестовая кампания"
-         kind="campaign" version="0.0.1" />
+         kind="campaign" profile="isolated" version="0.0.2" />
 ```
 
 Use `kind="mod"` for a mod entry. Invalid metadata appears in Mods. Duplicate IDs are flagged.
 The core has no Unity dependencies. Only the SlimeRancher adapter references game assemblies.
 No game files or BepInEx binaries are included.
 
+## Isolated profiles
+
+Copy the valley and coast directories from [examples](examples) to RancherKit/Packages.
+Select a campaign, confirm **Choose & quit**, then start the game again. Use **Original game** to return.
+The selection persists. Old packages without the profile attribute remain metadata only.
+Windows campaign saves, settings and Continue are scoped to %LOCALAPPDATA%\RancherKit\SlimeRancher\profile-&lt;id&gt;.
+Keep IDs stable and unique. Close the game and back up the entire profile before changes.
+To reset selection, rename active.txt in the parent directory. If a selected package is missing or invalid,
+the plugin reports the issue and the game uses its original storage. Steam and external plugin state are outside this isolation.
+
 ## По-русски
 
 Откройте «Модификации» для просмотра плагинов BepInEx или «Кампании» для просмотра описаний.
 Для возврата нажмите «Назад» или Esc. Язык определяется по подписи кнопки настроек.
-Версия 0.0.1 читает описания пакетов без запуска сценариев. Редактора карт и отдельных сохранений пока нет.
+В 0.0.2 есть отдельные профили кампаний с переключением через перезапуск. [Примеры и восстановление](docs/profiles.md).
 
 Для сборки укажите локальный путь к игре с BepInEx в Local.props по образцу Local.props.example.
 Откройте RancherKit.sln в Rider и соберите конфигурацию Release. Команды сборки и проверки приведены выше.

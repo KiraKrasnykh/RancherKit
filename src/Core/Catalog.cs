@@ -15,6 +15,7 @@ namespace RancherKit.Core
         public string Name { get; internal set; }
         public string RussianName { get; internal set; }
         public string Version { get; internal set; }
+        public bool Isolated { get; internal set; }
         public bool Campaign { get; internal set; }
         public Status State { get; internal set; }
         public string Label(bool russian) => russian && RussianName != "" ? RussianName : Name;
@@ -44,13 +45,14 @@ namespace RancherKit.Core
                     var kind = Attr("kind");
                     var enabled = Attr("enabled");
                     if (root.Name != "package" || Attr("schema") != "1" ||
-                        !Regex.IsMatch(id, @"^[a-z0-9][a-z0-9._-]{0,63}$") ||
+                        id.EndsWith(".", StringComparison.Ordinal) || !Regex.IsMatch(id, @"^[a-z0-9][a-z0-9._-]{0,63}$") ||
                         (kind != "mod" && kind != "campaign") ||
                         (enabled != "" && enabled != "true" && enabled != "false") ||
                         Attr("name").Length == 0 || Attr("name").Length > 80 || Attr("ru").Length > 80 ||
                         !Version.TryParse(Attr("version"), out var version)) throw new FormatException();
                     result.Add(new Package { Id = id, Name = Attr("name"), RussianName = Attr("ru"),
                         Version = version.ToString(), Campaign = kind == "campaign",
+                        Isolated = kind == "campaign" && Attr("profile") == "isolated",
                         State = enabled == "false" ? Status.Disabled : Status.Catalogued });
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
