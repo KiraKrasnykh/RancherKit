@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Managed>$(GameDir)\SlimeRancher_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/RancherKit.Core.csproj" />
+    <Reference Include="$(GameDir)\BepInEx\core\BepInEx.dll;$(GameDir)\BepInEx\core\0Harmony.dll;$(Managed)\Assembly-CSharp.dll;$(Managed)\UnityEngine*.dll;$(Managed)\Unity.TextMeshPro.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="CheckGame" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(Managed)\Assembly-CSharp.dll') Or !Exists('$(GameDir)\BepInEx\core\BepInEx.dll')" Text="Set GameDir in Local.props to the game folder with BepInEx 5. See README." />
+  </Target>
+</Project>
