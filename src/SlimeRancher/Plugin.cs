@@ -12,7 +12,7 @@ using UnityEngine.UI;
 
 namespace RancherKit.SlimeRancher
 {
-    [BepInPlugin(Id, "RancherKit", "0.0.7")]
+    [BepInPlugin(Id, "RancherKit", "0.0.8")]
     [BepInProcess("SlimeRancher.exe")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -174,7 +174,7 @@ namespace RancherKit.SlimeRancher
                 scaler.matchWidthOrHeight = Screen.width * 9 < Screen.height * 16 ? 0f : 1f;
                 Box("Backdrop", 0, 0, 6000, 6000, new Color32(10, 26, 42, 195));
                 Box("Sheet", 0, 0, 840, 566, Ink);
-                Label("RANCHERKIT    /    0.0.7", -204, 229, 330, 21, Mint);
+                Label("RANCHERKIT    /    0.0.8", -204, 229, 330, 21, Mint);
                 Label(showingCampaigns ? T("Campaigns", "Кампании") : T("Mods", "Модификации"),
                     -40, 176, 660, 40, Color.white);
                 if (pending != null) { ConfirmSelection(); panel.SetActive(false); return; }

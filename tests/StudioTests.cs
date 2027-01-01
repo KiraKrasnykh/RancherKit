@@ -44,6 +44,18 @@ internal static class StudioTests
             var map = new Layout(file);
             var first = new Placement("test/pad", -1.25f, 4, 8, 15);
             var second = new Placement("unknown/gate", 3, 5, 6, 90);
+            check(TransformEdit.TryNumber(" -1,25 ", out var comma) && comma == -1.25f, "decimal comma");
+            check(TransformEdit.TryNumber("+0.875", out var dot) && dot == 0.875f, "decimal point");
+            check(new[] {"12,3,4","NaN","Infinity","", "1e9", "100001"}.All(x => !TransformEdit.TryNumber(x, out _)), "invalid inspector values");
+            check(TransformEdit.Delta(-0.25f, 0.5f) == -0.5f && TransformEdit.Delta(0.25f, 0.5f) == 0.5f, "symmetric snapping");
+            check(TransformEdit.Delta(-0.17f,0) == -0.17f, "unsnapped drag");
+            check(TransformEdit.Set(first, 3, -15).Angle == 345 && TransformEdit.Set(first, 3, 375).Angle == 15, "rotation wrap");
+            for (int axis = 0; axis < 3; axis++)
+            {
+                var changed = TransformEdit.Set(first,axis,3.75f);
+                check(changed.Key == first.Key && Enumerable.Range(0,4).All(i => TransformEdit.Value(changed,i) ==
+                    (i == axis ? 3.75f : TransformEdit.Value(first,i))), "independent axis " + axis);
+            }
             map.Add(first); map.Add(second);
             check(new Layout(file).Items[0].X == -1.25f && new Layout(file).Items[1].Key == second.Key, "disk round trip with missing package");
             map.Edit(0, second);

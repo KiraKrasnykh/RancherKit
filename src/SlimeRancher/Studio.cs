@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RancherKit.Core;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.Rendering;
 
 namespace RancherKit.SlimeRancher
@@ -25,7 +23,6 @@ namespace RancherKit.SlimeRancher
         private bool editing, grid = true, canBuild;
         private Vector3 pointer;
         private GameObject preview, hud;
-        private TMP_Text title, hints, info;
         private int rank;
         private bool studioFault;
         private int region;
@@ -49,6 +46,17 @@ namespace RancherKit.SlimeRancher
                 if (studioFault) return;
                 var scene = SRSingleton<SceneContext>.Instance;
                 var game = SRSingleton<GameContext>.Instance;
+                if (editing)
+                {
+                    if (!scene || world != scene || !studioCamera || !world.TimeDirector || !scene.RegionRegistry ||
+                        !game || !game.AutoSaveDirector ||
+                        !world.TimeDirector.ExactlyOnePauser() || game.AutoSaveDirector.IsLoadingGame() ||
+                        region != (int)scene.RegionRegistry.GetCurrentRegionSetId())
+                    { EndEditor(); return; }
+                    UpdateGrade(studioCamera);
+                    EditorInput();
+                    return;
+                }
                 var camera = Camera.main;
                 if (!scene || !game || !camera || !scene.Player || !scene.RegionRegistry ||
                     !scene.ProgressDirector || !scene.PlayerState || !game.AutoSaveDirector ||
@@ -71,8 +79,7 @@ namespace RancherKit.SlimeRancher
                     ChargePlayer();
                 }
                 if (Input.GetKeyDown(KeyCode.F7)) ToggleStudio();
-                if (editing) EditorInput(camera);
-                UpdateHud();
+                if (!editing) DrawToast();
             }
             catch (Exception ex)
             {
@@ -89,8 +96,8 @@ namespace RancherKit.SlimeRancher
             region = set;
             rank = scene.ProgressDirector.GetProgress(ProgressDirector.ProgressType.CORPORATE_PARTNER);
             foreach (var package in loaded)
-            foreach (var item in package.Value.Objects)
-                palette.Add(package.Key + "/" + item.Key, item.Value);
+                foreach (var item in package.Value.Objects)
+                    palette.Add(package.Key + "/" + item.Key, item.Value);
             selected = palette.FirstOrDefault(x => x.Value.Rank <= rank).Key ?? palette.Keys.FirstOrDefault();
             worldFile = Path.Combine(sessionPath ?? studioRoot, "Studio", Layout.FileName(slot, set));
             layout = new Layout(worldFile);
@@ -100,10 +107,11 @@ namespace RancherKit.SlimeRancher
 
         private void UnloadStudio()
         {
-            editing = false;
+            EndEditor();
             moving = -1;
             if (preview) Destroy(preview);
             if (hud) Destroy(hud);
+            surface = null;
             if (pass) pass.enabled = false;
             foreach (var go in placed) if (go) Destroy(go);
             placed.Clear();
@@ -142,9 +150,10 @@ namespace RancherKit.SlimeRancher
         }
 
 
-        private Material Finish(string color)
+        private Material Finish(string color, bool ghost)
         {
-            if (finishes.TryGetValue(color, out var cached) && cached) return cached;
+            string key = ghost ? "preview" + color : color;
+            if (finishes.TryGetValue(key, out var cached) && cached) return cached;
             var shader = Shader.Find("Hidden/Internal-Colored");
             bool vertexColors = shader && shader.isSupported;
             if (!vertexColors) shader = Shader.Find("Unlit/Color");
@@ -159,11 +168,12 @@ namespace RancherKit.SlimeRancher
                 mat.SetInt("_ZWrite", 1);
                 mat.SetInt("_ZTest", (int)CompareFunction.LessEqual);
             }
-            finishes[color] = mat;
+            if (ghost) mat.color = Color.Lerp(mat.color, Mint, 0.48f);
+            finishes[key] = mat;
             return mat;
         }
 
-        private GameObject Assemble(string key, Vector3 pos, float yaw, bool ghost)
+        private GameObject Assemble(string key, Vector3 pos, float yaw, bool ghost, bool icon = false)
         {
             var spec = palette[key];
             var root = new GameObject(ghost ? "RK.Preview" : "RK." + key);
@@ -183,9 +193,9 @@ namespace RancherKit.SlimeRancher
                     // Decoration cannot trap the player or block original ranch interactions.
                     DestroyImmediate(obj.GetComponent<Collider>());
                     Shade(obj, shape);
-                    obj.GetComponent<Renderer>().sharedMaterial = Finish(ghost ? "#68E7CE" : part.Color);
+                    obj.GetComponent<Renderer>().sharedMaterial = Finish(part.Color, ghost);
                 }
-                if (!ghost && spec.Effect != "") SpawnVisual(key.Split('/')[0], spec.Effect, root.transform);
+                if (!ghost && !icon && spec.Effect != "") SpawnVisual(key.Split('/')[0], spec.Effect, root.transform);
                 return root;
             }
             catch { Destroy(root); throw; }
@@ -196,7 +206,7 @@ namespace RancherKit.SlimeRancher
 
         private void RebuildWorld()
         {
-            CancelMove();
+            StopPreview();
             var next = new Dictionary<Placement, GameObject>();
             placed.Clear();
             foreach (var p in layout.Items)
@@ -232,158 +242,5 @@ namespace RancherKit.SlimeRancher
                 state.SetEnergy(Math.Min(state.GetMaxEnergy(), state.GetCurrEnergy() + amount));
         }
 
-        private void CancelMove()
-        {
-            if (moving >= 0 && moving < placed.Count && placed[moving]) placed[moving].SetActive(true);
-            moving = -1;
-            if (preview) Destroy(preview);
-            preview = null;
-        }
-
-        private void ToggleStudio()
-        {
-            CancelMove();
-            if (selected == null) { Notice(T("No building packs", "Нет пакетов построек")); return; }
-            editing = !editing;
-            noticeUntil = 0;
-        }
-
-        private void CommitEdit(Action edit)
-        {
-            try { edit(); }
-            catch (Exception e) { Logger.LogWarning(e.Message); Notice(T("Cannot save layout", "Не удалось записать карту")); return; }
-            RebuildWorld();
-            Notice(T("Saved", "Сохранено"));
-        }
-
-        private bool Aim(Camera camera)
-        {
-            var ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
-            if (!Physics.Raycast(ray, out var hit, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                || hit.rigidbody || hit.normal.y < 0.6f) return false;
-            pointer = hit.point;
-            if (grid)
-            {
-                var snap = new Vector3(Mathf.Round(pointer.x * 2) / 2, pointer.y + 0.6f, Mathf.Round(pointer.z * 2) / 2);
-                if (!Physics.Raycast(snap, Vector3.down, out var floor, 1.2f, Physics.DefaultRaycastLayers,
-                    QueryTriggerInteraction.Ignore) || floor.rigidbody || floor.normal.y < 0.6f) return false;
-                pointer = floor.point;
-            }
-            return true;
-        }
-
-        private int Nearest()
-        {
-            int found = -1;
-            float best = 2.25f;
-            for (int i = 0; i < placed.Count; i++)
-            {
-                if (!placed[i]) continue;
-                float d = (placed[i].transform.position - pointer).sqrMagnitude;
-                if (d < best) { found = i; best = d; }
-            }
-            return found;
-        }
-
-        private void Place()
-        {
-            if (!canBuild) return;
-            var p = new Placement(selected, pointer.x, pointer.y, pointer.z, angle);
-            CommitEdit(() => layout.Edit(moving, p));
-        }
-
-        private void EditorInput(Camera camera)
-        {
-            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-            if (ctrl && Input.GetKeyDown(KeyCode.Z)) { if (layout.CanUndo) CommitEdit(() => layout.Undo()); return; }
-            if (ctrl && Input.GetKeyDown(KeyCode.Y)) { if (layout.CanRedo) CommitEdit(() => layout.Redo()); return; }
-            if (Input.GetKeyDown(KeyCode.Backspace)) { CancelMove(); return; }
-            if (Input.GetKeyDown(KeyCode.F6))
-            {
-                CancelMove();
-                var keys = palette.Keys.ToList();
-                selected = keys[(keys.IndexOf(selected) + 1) % keys.Count];
-            }
-            if (Input.GetKeyDown(KeyCode.R)) angle = (angle + 15) % 360;
-            if (Input.GetKeyDown(KeyCode.G)) grid = !grid;
-            bool surface = Aim(camera);
-            if (surface && moving < 0 && (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.M)))
-            {
-                int i = Nearest();
-                if (i < 0) { Notice(T("Aim at the base", "Наведи на основание")); return; }
-                if (Input.GetKeyDown(KeyCode.X)) { CommitEdit(() => layout.Edit(i, null)); return; }
-                CancelMove();
-                moving = i;
-                placed[i].SetActive(false);
-                selected = layout.Items[i].Key;
-                angle = layout.Items[i].Angle;
-            }
-            canBuild = surface && palette[selected].Rank <= rank && (layout.Count < Layout.Limit || moving >= 0);
-            if (canBuild && !preview) preview = Assemble(selected, pointer, angle, true);
-            if (preview)
-            {
-                preview.SetActive(canBuild);
-                if (canBuild) preview.transform.SetPositionAndRotation(pointer, Quaternion.Euler(0, angle, 0));
-            }
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Place();
-        }
-
-        private TMP_Text HudLine(float y, int size, Color color)
-        {
-            var obj = new GameObject("Text", typeof(RectTransform));
-            var rect = (RectTransform)obj.transform;
-            rect.SetParent(hud.transform, false);
-            var text = obj.AddComponent<TextMeshProUGUI>();
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
-            rect.anchoredPosition = new Vector2(0, y);
-            rect.sizeDelta = new Vector2(930, 32);
-            text.font = font;
-            text.fontSize = size;
-            text.richText = false;
-            text.raycastTarget = false;
-            text.enableWordWrapping = false;
-            text.overflowMode = TextOverflowModes.Ellipsis;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = color;
-            return text;
-        }
-
-        private void UpdateHud()
-        {
-            bool notifying = noticeUntil > Time.unscaledTime;
-            if (!editing && !notifying) { if (hud) hud.SetActive(false); return; }
-            if (!hud)
-            {
-                hud = new GameObject("RancherKit Studio", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-                var canvas = hud.GetComponent<Canvas>();
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                canvas.sortingOrder = 29990;
-                var scale = hud.GetComponent<CanvasScaler>();
-                scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scale.matchWidthOrHeight = 0;
-                scale.referenceResolution = new Vector2(1280,720);
-                var strip = new GameObject("Bar", typeof(RectTransform), typeof(Image));
-                var r = (RectTransform)strip.transform;
-                r.SetParent(hud.transform, false);
-                r.anchorMin = r.anchorMax = new Vector2(0.5f,1);
-                r.sizeDelta = new Vector2(960, 105);
-                r.anchoredPosition = new Vector2(0,-68);
-                strip.GetComponent<Image>().color = new Color32(17,35,55,234);
-                title = HudLine(-38, 23, Mint);
-                hints = HudLine(-70, 19, Color.white);
-                info = HudLine(-98, 17, new Color32(190,213,226,255));
-            }
-            hud.SetActive(true);
-            if (!editing) { title.text = "RANCHERKIT"; hints.text = notice; info.text = ""; return; }
-            var spec = palette[selected];
-            var state = spec.Rank > rank ? "7Zee " + spec.Rank : !canBuild ? T("Unavailable", "Недоступно") :
-                moving >= 0 ? T("Move", "Перенос") : T("Place", "Установка");
-            title.text = $"STUDIO   /   {spec.Label(ru)}     {angle:0}°     {layout.Count}/{Layout.Limit}     " + (notifying ? notice : state);
-            hints.text = T("F6  Next     R  Rotate     Enter  Place     M  Move     X  Remove     F7  Exit",
-                "F6  Выбор     R  Поворот     Enter  Поставить     M  Перенос     X  Убрать     F7  Выход");
-            info.text = T("G  Grid ", "G  Сетка ") + (grid ? "0.5" : "—") +
-                T("      Backspace  Cancel      Ctrl+Z / Y  Undo / Redo      F8  Filter",
-                "      Backspace  Отмена      Ctrl+Z / Y  Назад / Вперёд      F8  Фильтр");
-        }
     }
 }
