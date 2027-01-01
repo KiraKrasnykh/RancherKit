@@ -2,9 +2,19 @@
 
 [![Русский](docs/russian.svg)](README.md)
 
-**0.0.3 · Slime Rancher 1 · Windows x64 · BepInEx 5**
+**0.0.7 · Slime Rancher 1 · Windows x64 · BepInEx 5**
 
 RancherKit is an unofficial toolkit for the first Slime Rancher. It adds Mods and Campaigns to the main menu. You can keep playthroughs in separate profiles and attach lights or simple objects to actors using XML.
+
+## RancherKit Studio · first prototype
+
+Copy [outpost](examples/outpost) into `RancherKit/Packages` beside the game executable. Restart the game, load a test save and press **F7**. Aim at the ground. **F6** cycles objects, **R** rotates and **Enter** places. Try putting a ranch arch near the entrance and an energy well beside it. The beacon requires 7Zee rank 1.
+
+Studio keeps placements in a separate XML file. Only package objects are editable. There are no collisions or terrain tools yet. The game keeps running, the well restores energy and regular autosaves continue.
+
+Two optional packs are available. [Aurora](examples/aurora) gives some pink slimes a polar tint, sparkles and a higher jump. [Soft Light](examples/softlight) adds two color filters on **F8**.
+
+[Controls, storage and creating a first object](docs/studio.md#english)
 
 ## Try Emberlight
 

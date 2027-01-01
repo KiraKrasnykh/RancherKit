@@ -1,0 +1,6 @@
+<package schema="1" id="softlight" version="0.0.7" kind="mod" name="Soft light" ru="Мягкий свет">
+  <resources>
+    <grade id="amber" color="#FF923D" strength="0.11" vignette="0.48" />
+    <grade id="twilight" color="#504791" strength="0.23" vignette="0.6" />
+  </resources>
+</package>

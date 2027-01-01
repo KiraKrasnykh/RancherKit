@@ -26,6 +26,7 @@ namespace RancherKit.SlimeRancher
                 ? Path.Combine(Paths.GameRootPath, "RancherKit", "Profiles")
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "RancherKit", "SlimeRancher");
+            studioRoot = Path.Combine(root, "original");
             profiles = new ProfileStore(root, Packages);
             try
             {

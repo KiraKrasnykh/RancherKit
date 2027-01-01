@@ -1,0 +1,30 @@
+<package schema="1" id="outpost" name="Ranch workshop" ru="Мастерская ранчо" version="0.0.7" kind="mod">
+  <resources>
+    <particles id="ions" color="#9BFFF5" radius="0.39" rate="9" life="1.25" size="0.07" speed="0.38"/>
+    <prefab id="power" particles="ions" height="1.25" light="#69FFE4" range="3.5" intensity="1.5" groundGlow="true"/>
+    <gadget id="charger" name="Energy well" ru="Зарядная станция" charge="12" radius="3" effect="power">
+      <part shape="cylinder" color="#203D54" w="1.7" h="0.22" d="1.7" y="0.11"/>
+      <part shape="cylinder" color="#FFAC4E" w="1.48" h="0.13" d="1.48" y="0.28"/>
+      <part shape="cylinder" color="#30506D" w="1.18" h="0.44" d="1.18" y="0.56"/>
+      <part shape="cylinder" color="#93FFF0" w="1.22" h="0.08" d="1.22" y="0.74"/>
+      <part shape="cylinder" color="#203D54" w="1.36" h="0.12" d="1.36" y="0.84"/>
+      <part shape="sphere" color="#56EACD" w="0.8" h="0.8" d="0.8" y="1.24"/>
+      <part shape="cube" color="#F6D779" w="0.11" h="0.18" d="0.08" y="0.54" z="-0.6"/>
+    </gadget>
+    <building id="gate" name="Ranch arch" ru="Арка ранчо">
+      <part shape="cube" color="#354960" x="-1.7" y="0.26" w="0.72" h="0.52" d="0.78"/>
+      <part shape="cube" color="#354960" x="1.7" y="0.26" w="0.72" h="0.52" d="0.78"/>
+      <part shape="cube" color="#AC623B" x="-1.7" y="1.8" w="0.38" h="3.1" d="0.42"/>
+      <part shape="cube" color="#AC623B" x="1.7" y="1.8" w="0.38" h="3.1" d="0.42"/>
+      <part shape="cube" color="#E79953" y="3.15" w="4.3" h="0.36" d="0.46"/>
+      <part shape="cube" color="#338986" y="3.68" x="-1.07" tilt="17" w="2.38" h="0.22" d="1.25"/>
+      <part shape="cube" color="#338986" y="3.68" x="1.07" tilt="-17" w="2.38" h="0.22" d="1.25"/>
+      <part shape="sphere" color="#FFCD63" y="3.24" z="-0.28" w="0.72" h="0.72" d="0.26"/>
+    </building>
+    <building id="beacon" name="7Zee beacon" ru="Маяк 7Zee" rank="1" effect="power">
+      <part shape="cylinder" color="#193953" w="0.88" h="0.24" d="0.88" y="0.12"/>
+      <part shape="cylinder" color="#F39B39" w="0.22" h="1.1" d="0.22" y="0.75"/>
+      <part shape="sphere" color="#76FFDF" w="0.56" h="0.56" d="0.56" y="1.48"/>
+    </building>
+  </resources>
+</package>

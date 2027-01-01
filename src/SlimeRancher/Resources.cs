@@ -13,6 +13,9 @@ namespace RancherKit.SlimeRancher
     {
         private sealed class Assets
         {
+            internal Dictionary<string, ResourcePlan.Variant> Variants;
+            internal Dictionary<string, ResourcePlan.Placeable> Objects;
+            internal Dictionary<string, ResourcePlan.Grade> Grades;
             internal readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
             internal readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
             internal readonly HashSet<string> Glow = new HashSet<string>();
@@ -52,6 +55,8 @@ namespace RancherKit.SlimeRancher
                 templates.SetParent(transform, false);
                 harmony.Patch(AccessTools.Method(typeof(Identifiable), "OnEnable"),
                     postfix: new HarmonyMethod(typeof(Plugin), nameof(ActorEnabled)));
+                harmony.Patch(AccessTools.Method(typeof(Identifiable), "SetModel"),
+                    postfix: new HarmonyMethod(typeof(Plugin), nameof(ModelReady)));
                 foreach (var p in Catalog.Discover(Packages))
                 {
                     if (!p.HasResources || p.State != Status.Catalogued || (p.Campaign && p.Id != active?.Id)) continue;
@@ -60,6 +65,8 @@ namespace RancherKit.SlimeRancher
                     {
                         BuildAssets(p, assets);
                         loaded.Add(p.Id, assets);
+                        foreach (var grade in assets.Grades)
+                            grades.Add(new KeyValuePair<string, ResourcePlan.Grade>(p.Id + "/" + grade.Key, grade.Value));
                         Logger.LogInfo($"Resources ready: {p.Id}, textures={assets.Textures.Count}, materials={assets.Materials.Count}, prefabs={assets.Prefabs.Count}");
                     }
                     catch (Exception e)
@@ -76,6 +83,12 @@ namespace RancherKit.SlimeRancher
         private void BuildAssets(Package p, Assets assets)
         {
             var plan = ResourcePlan.Read(p);
+            assets.Variants = plan.Variants;
+            assets.Grades = plan.Grades;
+            assets.Objects = plan.Objects;
+            foreach (var v in plan.Variants.Values)
+                if (!Enum.TryParse(v.Base, out Identifiable.Id slime) || !Enum.IsDefined(typeof(Identifiable.Id), slime))
+                    throw new FormatException("Unknown slime " + v.Base);
             foreach (var pair in plan.Attachments)
             {
                 if (!Enum.TryParse(pair.Key, out Identifiable.Id id) || !Enum.IsDefined(typeof(Identifiable.Id), id)
@@ -115,6 +128,7 @@ namespace RancherKit.SlimeRancher
                     model.transform.localScale = Vector3.one * spec.Size;
                     model.SetActive(true);
                 }
+                if (spec.Emitter != "") AddParticles(obj, plan.Emitters[spec.Emitter]);
                 if (spec.LightColor == null) continue;
                 var light = obj.AddComponent<Light>();
                 if (spec.GroundGlow) assets.Glow.Add(pair.Key);

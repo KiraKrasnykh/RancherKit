@@ -15,6 +15,7 @@ internal static class Program
     {
         ProfileTests.Run(Check);
         ResourceTests.Run(Check);
+        StudioTests.Run(Check);
         var root = Path.Combine(Path.GetTempPath(), "RancherKit-" + Guid.NewGuid().ToString("N"));
         void Add(string folder, string xml)
         {

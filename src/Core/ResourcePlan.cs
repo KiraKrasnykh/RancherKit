@@ -8,7 +8,7 @@ using System.Xml;
 namespace RancherKit.Core
 {
     // Plans are package-local. No Unity references or executable asset types.
-    public sealed class ResourcePlan
+    public sealed partial class ResourcePlan
     {
         public sealed class Surface
         {
@@ -18,6 +18,7 @@ namespace RancherKit.Core
 
         public sealed class Prefab
         {
+            public string Emitter { get; internal set; }
             public string Shape { get; internal set; }
             public string Material { get; internal set; }
             public float Size { get; internal set; }
@@ -82,7 +83,7 @@ namespace RancherKit.Core
             foreach (XmlNode child in package.Resources.ChildNodes)
             {
                 if (child.NodeType == XmlNodeType.Comment) continue;
-                if (!(child is XmlElement e) || ++count > 64 || e.HasChildNodes)
+                if (!(child is XmlElement e) || ++count > 64 || (e.HasChildNodes && e.Name != "building" && e.Name != "gadget"))
                     throw new FormatException("Expected up to 64 resource elements");
                 string Attr(string key) => e.GetAttribute(key);
                 string id = Attr("id");
@@ -101,13 +102,13 @@ namespace RancherKit.Core
                     case "prefab":
                         var shape = Attr("shape");
                         if (shape != "" && shape != "sphere" && shape != "cube") throw new FormatException("Unknown shape");
-                        if ((shape == "") != (Attr("material") == "") || (shape == "" && !e.HasAttribute("light")))
+                        if ((shape == "") != (Attr("material") == "") || (shape == "" && !e.HasAttribute("light") && Attr("particles") == ""))
                             throw new FormatException("Expected shape with material or light");
                         if (e.HasAttribute("groundGlow") && (!e.HasAttribute("light") ||
                             (Attr("groundGlow") != "true" && Attr("groundGlow") != "false")))
                             throw new FormatException("Invalid ground glow");
                         result.Prefabs.Add(id, new Prefab {
-                            GroundGlow = Attr("groundGlow") == "true", Shape = shape, Material = Attr("material"), Size = Number(e, "size", 0.01f, 4, 1),
+                            Emitter = Attr("particles"), GroundGlow = Attr("groundGlow") == "true", Shape = shape, Material = Attr("material"), Size = Number(e, "size", 0.01f, 4, 1),
                             LightColor = e.HasAttribute("light") ? Color(Attr("light")) : null,
                             Range = Number(e, "range", 0.1f, 15, 5), Intensity = Number(e, "intensity", 0, 8, 2),
                             Height = Number(e, "height", -5, 5, 0) });
@@ -118,7 +119,7 @@ namespace RancherKit.Core
                             throw new FormatException("Invalid or repeated target " + target);
                         result.Attachments.Add(target, Attr("prefab"));
                         break;
-                    default: throw new FormatException("Unknown resource: " + e.Name);
+                    default: result.ParseContent(e, id); break;
                 }
             }
             if (ids.Count == 0) throw new FormatException("Empty resources");
@@ -128,6 +129,7 @@ namespace RancherKit.Core
                 if (p.Material != "" && !result.Materials.ContainsKey(p.Material)) throw new FormatException("Missing material");
             foreach (var name in result.Attachments.Values)
                 if (!result.Prefabs.ContainsKey(name)) throw new FormatException("Missing prefab");
+            result.ValidateContent();
             return result;
         }
     }

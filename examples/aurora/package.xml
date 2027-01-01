@@ -1,0 +1,7 @@
+<package schema="1" id="aurora" version="0.0.7" kind="mod" name="Aurora slimes" ru="Полярные слаймы">
+  <resources>
+    <slime id="polar" base="PINK_SLIME" color="#48DFDA" speed="1.35" jump="1.4" chance="30" effect="halo" />
+    <particles id="sparkles" color="#B5FFFC" radius="0.63" size="0.09" rate="18" life="1.6" speed="0.22" />
+    <prefab id="halo" particles="sparkles" light="#47D7D2" intensity="0.7" range="3" height="0.1" />
+  </resources>
+</package>

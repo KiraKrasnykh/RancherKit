@@ -1,4 +1,6 @@
-# Визуальные ресурсы 0.0.3
+# Визуальные ресурсы
+
+[Studio 0.0.7 · Постройки, слаймы, частицы и фильтры](studio.md) · [English guide](studio.md#english)
 
 [English](#english)
 
