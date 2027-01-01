@@ -11,6 +11,9 @@ namespace RancherKit.Core
 
     public sealed class Package
     {
+        internal string Folder { get; set; }
+        internal XmlElement Resources { get; set; }
+        public bool HasResources => Resources != null;
         public string Id { get; internal set; }
         public string Name { get; internal set; }
         public string RussianName { get; internal set; }
@@ -50,7 +53,7 @@ namespace RancherKit.Core
                         (enabled != "" && enabled != "true" && enabled != "false") ||
                         Attr("name").Length == 0 || Attr("name").Length > 80 || Attr("ru").Length > 80 ||
                         !Version.TryParse(Attr("version"), out var version)) throw new FormatException();
-                    result.Add(new Package { Id = id, Name = Attr("name"), RussianName = Attr("ru"),
+                    result.Add(new Package { Folder = folder, Resources = root["resources"], Id = id, Name = Attr("name"), RussianName = Attr("ru"),
                         Version = version.ToString(), Campaign = kind == "campaign",
                         Isolated = kind == "campaign" && Attr("profile") == "isolated",
                         State = enabled == "false" ? Status.Disabled : Status.Catalogued });

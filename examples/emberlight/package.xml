@@ -1,0 +1,6 @@
+<package schema="1" id="emberlight" name="Emberlight" ru="Живой огонь" version="0.0.3" kind="mod">
+  <resources>
+    <prefab id="ember" light="#FF8038" range="5.5" intensity="2.4" height="0.25" groundGlow="true" />
+    <attach target="FIRE_SLIME" prefab="ember" />
+  </resources>
+</package>

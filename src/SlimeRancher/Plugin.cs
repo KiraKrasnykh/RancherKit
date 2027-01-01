@@ -12,7 +12,7 @@ using UnityEngine.UI;
 
 namespace RancherKit.SlimeRancher
 {
-    [BepInPlugin(Id, "RancherKit", "0.0.2")]
+    [BepInPlugin(Id, "RancherKit", "0.0.3")]
     [BepInProcess("SlimeRancher.exe")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -37,6 +37,7 @@ namespace RancherKit.SlimeRancher
                 postfix: new HarmonyMethod(typeof(Plugin), nameof(MenuReady)));
             Logger.LogInfo("RancherKit ready / Unity " + Application.unityVersion);
             BeginSession(harmony);
+            BeginResources(harmony);
             BeginTest();
         }
 
@@ -106,6 +107,7 @@ namespace RancherKit.SlimeRancher
                 if (Input.GetKeyDown(KeyCode.Escape)) Close();
             }
             else if (panel && panel.activeInHierarchy && Time.frameCount % 20 == 0) DetectLanguage();
+            UpdateLights();
         }
 
         private void Open(bool campaign)
@@ -140,7 +142,7 @@ namespace RancherKit.SlimeRancher
                     string status = p.State == Status.Invalid ? T("Invalid manifest", "Ошибка описания") :
                         p.State == Status.Duplicate ? T("Duplicate ID", "Повтор ID") :
                         p.State == Status.Disabled ? T("Disabled", "Отключён") :
-                        T("Metadata only", "Только описание");
+                        ResourceStatus(p);
                     rows.Add(p.Label(ru) + "   " + p.Version + "    /    " + status);
                 }
             }
@@ -171,7 +173,7 @@ namespace RancherKit.SlimeRancher
                 scaler.matchWidthOrHeight = Screen.width * 9 < Screen.height * 16 ? 0f : 1f;
                 Box("Backdrop", 0, 0, 6000, 6000, new Color32(10, 26, 42, 195));
                 Box("Sheet", 0, 0, 840, 566, Ink);
-                Label("RANCHERKIT    /    0.0.2", -204, 229, 330, 21, Mint);
+                Label("RANCHERKIT    /    0.0.3", -204, 229, 330, 21, Mint);
                 Label(showingCampaigns ? T("Campaigns", "Кампании") : T("Mods", "Модификации"),
                     -40, 176, 660, 40, Color.white);
                 if (pending != null) { ConfirmSelection(); panel.SetActive(false); return; }

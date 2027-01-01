@@ -1,57 +1,49 @@
-# RancherKit 0.0.2
+# RancherKit
 
-An unofficial, experimental modding toolkit for the first Slime Rancher on Windows x64.
-The first prototype adds Mods and Campaigns to the main menu. English and Russian are supported.
-The catalog displays BepInEx plugins, dependency diagnostics and local package metadata.
-Campaign packages can opt into separate local profiles. Custom stories, maps and package code are not loaded.
+[![English](docs/english.svg)](README.en.md)
 
-## Build with Rider or the .NET CLI
+**0.0.3 · Slime Rancher 1 · Windows x64 · BepInEx 5**
 
-1. Use a local installation of Slime Rancher (Mono), [BepInEx 5.4.23.6 x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6), the .NET SDK and .NET Framework 4.7.2 targeting pack.
-2. Copy `Local.props.example` to `Local.props`. Set GameDir to the folder containing SlimeRancher.exe and BepInEx. Keep local binaries outside source control.
-3. Open `RancherKit.sln` in Rider or run the commands below from PowerShell.
+RancherKit — неофициальный набор инструментов для модов первой Slime Rancher. Он добавляет в главное меню «Модификации» и «Кампании». Можно разделять прохождения по профилям и прикреплять свет или простые объекты к игровым сущностям через XML.
+
+## Попробовать «Живой огонь»
+
+После установки плагина скопируйте папку [emberlight](examples/emberlight) в `RancherKit/Packages` рядом с игровым EXE. Запустите игру, откройте «Модификации» и проверьте, что у «Живого огня» указан статус «Ресурсы загружены». Найдите огненного слайма в мире. Под ним появится тёплая подсветка. Сам пакет не создаёт слаймов и не меняет сохранения.
+
+Весь мод помещается в одном файле [package.xml](examples/emberlight/package.xml).
+
+```xml
+<package schema="1" id="emberlight" name="Emberlight" ru="Живой огонь" version="0.0.3" kind="mod">
+  <resources>
+    <prefab id="ember" light="#FF8038" range="5.5" intensity="2.4" height="0.25" groundGlow="true" />
+    <attach target="FIRE_SLIME" prefab="ember" />
+  </resources>
+</package>
+```
+
+Меняйте цвет `light`, радиус `range`, яркость `intensity` и смещение по высоте `height`. Параметр `groundGlow` добавляет пятно света на статических поверхностях. Оно помогает там, где материал игнорирует свет Unity. На ступенях и у обрывов возможны артефакты. Нет трассировки лучей и динамических теней.
+
+Чтобы выключить мод, добавьте `enabled="false"` в открывающий тег `package`. Изменения ресурсов применяются после перезапуска. [Формат ресурсов, ограничения и примеры](docs/resources.md).
+
+## Сборка и установка
+
+1. Понадобятся Slime Rancher 1 для Windows с Mono, [BepInEx 5.4.23.6 x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6), .NET SDK и .NET Framework 4.7.2 Targeting Pack. Рекомендуем сделать резервную копию сохранений. Копирование каталога игры само по себе не разделяет профили Unity.
+2. Скопируйте `Local.props.example` в `Local.props`. В `GameDir` укажите каталог, в котором находятся `SlimeRancher.exe` и папка `BepInEx`.
+3. Откройте `RancherKit.sln` в Rider или выполните в PowerShell из корня проекта
 
 ```powershell
 dotnet build RancherKit.sln -c Release -m:1
 .\tests\bin\Release\net472\RancherKit.Tests.exe
 ```
 
-With the game closed, copy only RancherKit.Core.dll and RancherKit.SlimeRancher.dll from
-`src/SlimeRancher/bin/Release/net472` to the game's `BepInEx/plugins/RancherKit` folder.
-Remove those two files to uninstall this plugin. Back up saves before testing mods.
-A second game directory alone does not isolate a Unity player profile.
+4. Закройте игру. Из `src/SlimeRancher/bin/Release/net472` скопируйте только `RancherKit.Core.dll` и `RancherKit.SlimeRancher.dll` в `BepInEx/plugins/RancherKit`. Для удаления плагина уберите эти две библиотеки при закрытой игре.
 
-## Catalog
+## Кампании и профили
 
-Put one manifest in each `RancherKit/Packages/<folder>/package.xml` under the game directory.
-Open the catalog again to refresh. Use lowercase IDs and numeric versions. The optional
-`enabled="false"` flag marks an entry as disabled in this catalog only.
+Скопируйте папки [valley](examples/valley) и [coast](examples/coast) в `RancherKit/Packages`. В разделе «Кампании» выберите «Долина» или «Побережье», подтвердите выход и снова запустите игру. Теперь у каждого профиля свои настройки, сохранения и кнопка «Продолжить». Для возврата выберите «Обычная игра».
 
-```xml
-<package schema="1" id="sample" name="Test campaign" ru="Тестовая кампания"
-         kind="campaign" profile="isolated" version="0.0.2" />
-```
+Примеры используют стандартную карту и сюжет. Собственные сценарии пока не исполняются. [Пути к файлам и восстановление выбора](docs/profiles.md).
 
-Use `kind="mod"` for a mod entry. Invalid metadata appears in Mods. Duplicate IDs are flagged.
-The core has no Unity dependencies. Only the SlimeRancher adapter references game assemblies.
-No game files or BepInEx binaries are included.
+## Для разработчиков
 
-## Isolated profiles
-
-Copy the valley and coast directories from [examples](examples) to RancherKit/Packages.
-Select a campaign, confirm **Choose & quit**, then start the game again. Use **Original game** to return.
-The selection persists. Old packages without the profile attribute remain metadata only.
-Windows campaign saves, settings and Continue are scoped to %LOCALAPPDATA%\RancherKit\SlimeRancher\profile-&lt;id&gt;.
-Keep IDs stable and unique. Close the game and back up the entire profile before changes.
-To reset selection, rename active.txt in the parent directory. If a selected package is missing or invalid,
-the plugin reports the issue and the game uses its original storage. Steam and external plugin state are outside this isolation.
-
-## По-русски
-
-Откройте «Модификации» для просмотра плагинов BepInEx или «Кампании» для просмотра описаний.
-Для возврата нажмите «Назад» или Esc. Язык определяется по подписи кнопки настроек.
-В 0.0.2 есть отдельные профили кампаний с переключением через перезапуск. [Примеры и восстановление](docs/profiles.md).
-
-Для сборки укажите локальный путь к игре с BepInEx в Local.props по образцу Local.props.example.
-Откройте RancherKit.sln в Rider и соберите конфигурацию Release. Команды сборки и проверки приведены выше.
-Перед тестами сделайте резервную копию сохранений. Копирование папки игры само по себе не разделяет профили.
+[Ядро](src/Core) проверяет пакеты и хранит выбор профиля без зависимости от Unity. [Адаптер Slime Rancher](src/SlimeRancher) подключается к игре и создаёт объекты. Сторонние плагины BepInEx работают во всех профилях. Файлы игры и BepInEx в репозиторий не входят.
